@@ -17,6 +17,8 @@ Module containing unit tests for QASM3 to QIR conversion functions.
 
 """
 
+import re
+
 import pytest
 
 from qbraid_qir.qasm3 import qasm3_to_qir
@@ -279,3 +281,21 @@ def test_ctrl_modifiers():
     generated_qir = str(ctrl_modifiers).splitlines()
     check_attributes(generated_qir, 2, 0)
     check_two_qubit_gate_op(generated_qir, 1, [[0, 1]], "cx")
+
+
+@pytest.mark.parametrize("modifiers", ["ctrl @ ctrl @", "ctrl(2) @"])
+def test_doubly_controlled_z_modifier(modifiers):
+    """A doubly controlled z converts; pyqasm below 1.4.0 rejected it with a ValidationError."""
+    module = qasm3_to_qir(f"""
+        OPENQASM 3.0;
+        include "stdgates.inc";
+        qubit[3] q;
+        {modifiers} z q[0], q[1], q[2];
+        """)
+    generated_qir = str(module).splitlines()
+    check_attributes(generated_qir, 3, 0)
+    calls = [line for line in generated_qir if "call void @__quantum__qis__" in line]
+    touched = {int(i) for line in calls for i in re.findall(r"i64 (\d+) to", line)}
+    if any("null" in line for line in calls):
+        touched.add(0)
+    assert touched == {0, 1, 2}
