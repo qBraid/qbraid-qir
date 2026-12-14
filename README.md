@@ -105,7 +105,6 @@ qbraid_qir.__version__
 - [User Guide](https://docs.qbraid.com/v2/qir/user-guide)
 - [API Reference](https://sdk.qbraid.com/qbraid-qir/api/qbraid_qir.html)
 - [Example Notebooks](https://github.com/qBraid/qbraid-lab-demo/tree/main/qbraid_qir)
-- [Docker Containers](docker)
 
 ## Usage examples
 
