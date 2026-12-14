@@ -118,7 +118,7 @@ mypy qbraid_qir
 Add licensing headers to all files:
 
 ```shell
-qbraid admin headers tests bin qbraid_qir docker --type=apache --fix
+qbraid admin headers tests bin qbraid_qir --type=apache --fix
 ```
 
 ### Updating Examples Submodule
