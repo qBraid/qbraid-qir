@@ -58,7 +58,6 @@ else8:                                            ; preds = %continue6
 continue9:                                        ; preds = %else8, %then7
   call void @__quantum__rt__result_record_output(ptr null, ptr null)
   call void @__quantum__rt__result_record_output(ptr inttoptr (i64 1 to ptr), ptr null)
-  call void @__quantum__rt__result_record_output(ptr inttoptr (i64 2 to ptr), ptr null)
   ret void
 }
 
