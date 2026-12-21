@@ -85,13 +85,22 @@ class BasicCirqVisitor(CircuitElementVisitor):
     def finalize(self) -> None:
         self._builder.ret(None)
 
-    def record_output(self, module: CirqModule) -> None:
+    def record_output(self, module: CirqModule) -> None:  # pylint: disable=unused-argument
+        """Record the result of every qubit a measurement wrote.
+
+        Recording one result per *qubit* read results no ``mz`` ever wrote: a circuit that
+        measured two of three qubits recorded three results, and a circuit with no
+        measurement recorded one per qubit. qir-runner reports the uninitialised state it
+        finds there as if it were a measurement outcome.
+
+        ``module`` is no longer read but stays in the signature for existing callers.
+        """
         if self._record_output is False:
             return
 
         i8p = PointerType(IntType(self._module.context, 8))
 
-        for i in range(module.num_qubits):
+        for i in sorted(self._measured_qubits):
             result_ref = pyqir.result(self._module.context, i)
             pyqir.rt.result_record_output(self._builder, result_ref, Constant.null(i8p))
 

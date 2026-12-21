@@ -124,8 +124,8 @@ def test_rotation_gates(circuit_name, request):
     func = get_entry_point_body(generated_qir)
     assert func[0] == initialize_call_string()
     assert func[1] == rotation_call_string(qir_op, 0.5, 0)
-    assert func[3] == return_string()
-    assert len(func) == 4
+    assert func[2] == return_string()  # nothing measured, so nothing is recorded
+    assert len(func) == 3
 
 
 @pytest.mark.parametrize("circuit_name", double_op_tests)
@@ -136,8 +136,8 @@ def test_double_qubit_gates(circuit_name, request):
     func = get_entry_point_body(generated_qir)
     assert func[0] == initialize_call_string()
     assert func[1] == double_op_call_string(qir_op, 0, 1)
-    assert func[4] == return_string()
-    assert len(func) == 5
+    assert func[2] == return_string()  # nothing measured, so nothing is recorded
+    assert len(func) == 3
 
 
 @pytest.mark.parametrize("circuit_name", triple_op_tests)
@@ -148,8 +148,8 @@ def test_triple_qubit_gates(circuit_name, request):
     func = get_entry_point_body(generated_qir)
     assert func[0] == initialize_call_string()
     assert func[1] == generic_op_call_string(qir_op, [], [0, 1, 2])
-    assert func[5] == return_string()
-    assert len(func) == 6
+    assert func[2] == return_string()  # nothing measured, so nothing is recorded
+    assert len(func) == 3
 
 
 @pytest.mark.parametrize("circuit_name", measurement_tests)
@@ -165,6 +165,52 @@ def test_measurement(circuit_name, request):
     assert func[2] == result_record_output_string(0)
     assert func[3] == return_string()
     assert len(func) == 4
+
+
+def _recorded_results(generated_qir: list[str], num_results: int) -> list[int]:
+    """Result ids that the entry point records, in program order."""
+    func = get_entry_point_body(generated_qir)
+    return [
+        i for line in func for i in range(num_results) if line == result_record_output_string(i)
+    ]
+
+
+def test_records_only_measured_qubits():
+    """Measuring two of three qubits records two results, not one per qubit.
+
+    Recording by qubit read result 2, which no measurement wrote, so the counts gained a
+    spurious third bit and qir-runner reported its uninitialised state as an outcome.
+    """
+    qubits = cirq.LineQubit.range(3)
+    circuit = cirq.Circuit(
+        cirq.X(qubits[2]), cirq.measure(qubits[0], key="a"), cirq.measure(qubits[1], key="b")
+    )
+
+    generated_qir = str(cirq_to_qir(circuit)).splitlines()
+
+    assert _recorded_results(generated_qir, 3) == [0, 1]
+
+
+def test_records_nothing_without_measurement():
+    """A circuit with no measurement must not record any result."""
+    qubits = cirq.LineQubit.range(2)
+    circuit = cirq.Circuit(cirq.H(qubits[0]), cirq.CNOT(qubits[0], qubits[1]))
+
+    generated_qir = str(cirq_to_qir(circuit)).splitlines()
+
+    assert _recorded_results(generated_qir, 2) == []
+
+
+def test_records_measured_qubit_that_is_not_first():
+    """Recording follows the qubit that was measured, not a prefix of the qubit range."""
+    qubits = cirq.LineQubit.range(3)
+    circuit = cirq.Circuit(
+        cirq.H(qubits[0]), cirq.CNOT(qubits[0], qubits[1]), cirq.measure(qubits[2], key="m")
+    )
+
+    generated_qir = str(cirq_to_qir(circuit)).splitlines()
+
+    assert _recorded_results(generated_qir, 3) == [2]
 
 
 def test_single_pauli_measurement():
